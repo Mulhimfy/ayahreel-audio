@@ -8,11 +8,11 @@ on:
         required: true
         default: all
       mode:
-        description: 'voice = copy and check, check = read every file back, text = the verse text'
+        description: 'voice = copy and check, check = read every file back, text = the verse text, hosted = host a recording (hosted.json)'
         required: true
         default: voice
         type: choice
-        options: [voice, check, text]
+        options: [voice, check, text, hosted]
 
 permissions:
   contents: write
@@ -32,6 +32,7 @@ jobs:
       - id: plan
         env:
           VOICES: ${{ inputs.voices }}
+          MODE: ${{ inputs.mode }}
         run: |
           if [ "${{ inputs.mode }}" = text ]; then echo 'voices=["-"]' >> "$GITHUB_OUTPUT"
           else python3 tool/audio_mirror/mirror.py plan "$VOICES" >> "$GITHUB_OUTPUT"; fi
@@ -53,10 +54,13 @@ jobs:
           persist-credentials: false
           sparse-checkout: tool/audio_mirror
       - name: Room on the disk
-        if: inputs.mode == 'voice'
+        if: inputs.mode == 'voice' || inputs.mode == 'hosted'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
+      - name: ffmpeg
+        if: inputs.mode == 'hosted'
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
       - name: Mirror
         env:
           GH_TOKEN: ${{ github.token }}
